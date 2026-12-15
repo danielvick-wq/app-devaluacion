@@ -14,7 +14,9 @@ import type {
   VehicleAnalysisResult,
   YearProjection,
   ModelType,
-  OfficialSicFasecoldaVehicle
+  OfficialSicFasecoldaVehicle,
+  MarketGapAnalysis,
+  FuelType
 } from '../types/vehicle';
 import { FASECOLDA_SIC_DATABASE } from '../data/sicFasecoldaData';
 
@@ -85,7 +87,9 @@ export function calculateWearBreakdown(v: VehicleParameters) {
 /**
  * Busca de forma segura un vehículo en la base oficial Fasecolda / SIC
  */
-export function findFasecoldaVehicle(v: VehicleParameters): OfficialSicFasecoldaVehicle | undefined {
+export function findFasecoldaVehicle(
+  v: Pick<VehicleParameters, 'brand' | 'line' | 'fasecoldaCode'>
+): OfficialSicFasecoldaVehicle | undefined {
   if (v.fasecoldaCode) {
     const byCode = FASECOLDA_SIC_DATABASE.find(item => item.code === v.fasecoldaCode);
     if (byCode) return byCode;
@@ -402,4 +406,282 @@ export function formatCurrency(amount: number, currency: 'COP' | 'USD' = 'COP'):
  */
 export function formatNumber(value: number): string {
   return new Intl.NumberFormat('es-CO').format(value);
+}
+
+const MARKET_GAP_SOURCE_LABEL = 'Referencia Local SIC/Fasecolda + Mercado Curado';
+
+/**
+ * Estima parámetros operativos anuales (seguros, impuestos, mantenimiento y combustible)
+ * según la estructura tributaria y de costos colombiana.
+ */
+function estimateOperationalParameters(
+  priceV0: number,
+  fuelType: FuelType,
+  category?: OfficialSicFasecoldaVehicle['category']
+): {
+  annualInsuranceCost: number;
+  annualTaxCost: number;
+  annualMaintenanceBaseCost: number;
+  maintenanceInflationRatePct: number;
+  fuelCostPerKm: number;
+} {
+  const safePrice = Number.isFinite(priceV0) && priceV0 > 0 ? priceV0 : 60000000;
+  const annualInsuranceCost = Math.round(safePrice * 0.031);
+
+  let taxRate = 0.015;
+  if (safePrice > 121000000) taxRate = 0.035;
+  else if (safePrice > 54000000) taxRate = 0.025;
+  const annualTaxCost = Math.round(safePrice * taxRate);
+
+  let annualMaintenanceBaseCost = 1350000;
+  let maintenanceInflationRatePct = 10;
+  if (category === 'Premium') {
+    annualMaintenanceBaseCost = 4600000;
+    maintenanceInflationRatePct = 16;
+  } else if (category === 'Camioneta Pick-Up') {
+    annualMaintenanceBaseCost = 2200000;
+    maintenanceInflationRatePct = 11;
+  } else if (category === 'SUV Mediana') {
+    annualMaintenanceBaseCost = 2100000;
+    maintenanceInflationRatePct = 11;
+  } else if (category === 'Hatchback') {
+    annualMaintenanceBaseCost = 1100000;
+    maintenanceInflationRatePct = 9;
+  }
+
+  let fuelCostPerKm = 440;
+  if (fuelType === 'electrico') fuelCostPerKm = 65;
+  else if (fuelType === 'hibrido') fuelCostPerKm = 270;
+  else if (fuelType === 'diesel') fuelCostPerKm = 360;
+
+  return {
+    annualInsuranceCost,
+    annualTaxCost,
+    annualMaintenanceBaseCost,
+    maintenanceInflationRatePct,
+    fuelCostPerKm
+  };
+}
+
+/**
+ * Contrasta la valoración actuarial teórica contra las referencias curadas del mercado usado
+ * y calcula la banda sugerida de negociación.
+ */
+export function calculateMarketGapAnalysis(
+  vehicle: VehicleParameters,
+  analysis: VehicleAnalysisResult,
+  options?: { referenceYear?: number; customMarketPrice?: number }
+): MarketGapAnalysis | null {
+  const referenceYear =
+    typeof options?.referenceYear === 'number' && Number.isFinite(options.referenceYear)
+      ? Math.round(options.referenceYear)
+      : 2026;
+  const modelYear = Number.isFinite(vehicle.modelYear)
+    ? Math.round(vehicle.modelYear)
+    : referenceYear - 1;
+  const evaluatedAgeYears = Math.max(1, Math.min(10, referenceYear - modelYear));
+
+  const rawActuarialValue =
+    analysis.projections.find(p => p.year === evaluatedAgeYears)?.nominalPrice ??
+    analysis.targetYearEstimatedValue;
+  const actuarialValue =
+    Number.isFinite(rawActuarialValue) && rawActuarialValue > 0 ? Math.round(rawActuarialValue) : 0;
+
+  const matched = findFasecoldaVehicle(vehicle);
+  const customPrice = options?.customMarketPrice;
+  const hasCustomPrice = typeof customPrice === 'number' && Number.isFinite(customPrice) && customPrice > 0;
+
+  let marketMedianValue: number;
+  let marketP25Value: number;
+  let marketP75Value: number;
+
+  if (hasCustomPrice) {
+    marketMedianValue = Math.round(customPrice);
+    marketP25Value = Math.round(marketMedianValue * 0.92);
+    marketP75Value = Math.round(marketMedianValue * 1.08);
+  } else if (matched?.marketSnapshot?.yearBenchmarks?.length) {
+    const benchmarks = matched.marketSnapshot.yearBenchmarks;
+    const exact = benchmarks.find(b => b.year === modelYear);
+    if (exact) {
+      marketMedianValue = exact.median;
+      marketP25Value = exact.p25;
+      marketP75Value = exact.p75;
+    } else {
+      const nearest = benchmarks.reduce((best, curr) =>
+        Math.abs(curr.year - modelYear) < Math.abs(best.year - modelYear) ? curr : best
+      );
+      const nearestAge = Math.max(1, Math.min(10, referenceYear - nearest.year));
+      const retSeries = matched.historicalRetentionPct;
+      const targetRet = retSeries[evaluatedAgeYears - 1] ?? retSeries[retSeries.length - 1] ?? 50;
+      const nearestRet = retSeries[nearestAge - 1] ?? retSeries[retSeries.length - 1] ?? 50;
+      const scale = nearestRet > 0 ? targetRet / nearestRet : 1;
+
+      marketMedianValue = Math.round(nearest.median * scale);
+      marketP25Value = Math.round(nearest.p25 * scale);
+      marketP75Value = Math.round(nearest.p75 * scale);
+    }
+  } else if (matched && matched.historicalRetentionPct.length > 0) {
+    const retPct =
+      matched.historicalRetentionPct[
+        Math.min(evaluatedAgeYears - 1, matched.historicalRetentionPct.length - 1)
+      ] ?? 50;
+    marketMedianValue = Math.round(matched.referencePriceNew * (retPct / 100));
+    marketP25Value = Math.round(marketMedianValue * 0.94);
+    marketP75Value = Math.round(marketMedianValue * 1.06);
+  } else {
+    return null;
+  }
+
+  const gapAmount = Math.round(marketMedianValue - actuarialValue);
+  const gapPct =
+    actuarialValue > 0 ? Number(((gapAmount / actuarialValue) * 100).toFixed(1)) : 0;
+
+  let marketPosition: MarketGapAnalysis['marketPosition'] = 'alineado';
+  if (gapPct <= -4) {
+    marketPosition = 'subvalorado_actuarial';
+  } else if (gapPct >= 4) {
+    marketPosition = 'sobrevalorado_mercado';
+  }
+
+  const apertura = Math.round(marketMedianValue * 0.93);
+  const rawObjetivo = Math.round(marketMedianValue * 0.965);
+  const objetivo = marketMedianValue > 0 ? Math.max(apertura + 1, rawObjetivo) : 0;
+  const rawTope = Math.round(Math.max(marketMedianValue, marketP75Value * 0.98));
+  const tope = marketMedianValue > 0 ? Math.max(objetivo + 1, rawTope) : 0;
+
+  return {
+    actuarialValue,
+    marketMedianValue,
+    marketP25Value,
+    marketP75Value,
+    referenceYear,
+    evaluatedAgeYears,
+    gapAmount,
+    gapPct,
+    marketPosition,
+    negotiationBand: {
+      apertura,
+      objetivo,
+      tope
+    },
+    sourceLabel: MARKET_GAP_SOURCE_LABEL
+  };
+}
+
+/**
+ * Construye VehicleParameters desde un anuncio usado preservando siempre el precio 0 km (V0)
+ * para evitar doble depreciación del precio solicitado.
+ */
+export function buildVehicleParametersFromUsedListing(params: {
+  brand: string;
+  line: string;
+  modelYear: number;
+  askingPrice: number;
+  mileageKm: number;
+  fuelType?: FuelType;
+  fasecoldaCode?: string;
+  referenceYear?: number;
+}): {
+  vehicle: VehicleParameters;
+  estimatedNewPriceV0: number;
+  isCatalogMatch: boolean;
+} {
+  const referenceYear =
+    typeof params.referenceYear === 'number' && Number.isFinite(params.referenceYear)
+      ? Math.round(params.referenceYear)
+      : 2026;
+  const modelYear =
+    Number.isFinite(params.modelYear) && params.modelYear > 1900
+      ? Math.round(params.modelYear)
+      : referenceYear - 3;
+  const ageYears = Math.max(1, referenceYear - modelYear);
+
+  const hasSearchKey = Boolean(
+    params.fasecoldaCode?.trim() || (params.brand?.trim() && params.line?.trim())
+  );
+  const matched = hasSearchKey
+    ? findFasecoldaVehicle({
+        brand: params.brand,
+        line: params.line,
+        fasecoldaCode: params.fasecoldaCode
+      })
+    : undefined;
+
+  const isCatalogMatch = Boolean(matched);
+  let estimatedNewPriceV0: number;
+  let fuelType: FuelType;
+  let firstYearDropPct: number;
+  let annualDepreciationRatePct: number;
+  let salvageValuePct: number;
+  let fasecoldaCode: string | undefined;
+
+  if (matched) {
+    // Integridad actuarial: V0 proviene siempre del precio nuevo 0 km, nunca del askingPrice usado
+    estimatedNewPriceV0 = matched.referencePriceNew;
+    fuelType = matched.fuelType;
+    firstYearDropPct = Number((100 - (matched.historicalRetentionPct[0] ?? 86)).toFixed(1));
+    annualDepreciationRatePct = matched.typicalAnnualDecayPct;
+    salvageValuePct = matched.category === 'Premium' ? 12 : 16;
+    fasecoldaCode = matched.code;
+  } else {
+    const finiteAsking =
+      Number.isFinite(params.askingPrice) && params.askingPrice > 0
+        ? params.askingPrice
+        : 60000000;
+    const safeAsking = Math.max(1000000, finiteAsking);
+    const retention = Math.min(0.95, Math.max(0.25, 0.86 * Math.pow(0.9, Math.max(0, ageYears - 1))));
+    estimatedNewPriceV0 = Math.round(safeAsking / retention);
+    fuelType = params.fuelType ?? 'gasolina';
+    firstYearDropPct = 14.0;
+    annualDepreciationRatePct = 10.0;
+    salvageValuePct = 15;
+    fasecoldaCode = undefined;
+  }
+
+  const operational = estimateOperationalParameters(
+    estimatedNewPriceV0,
+    fuelType,
+    matched?.category
+  );
+
+  const finiteMileage =
+    Number.isFinite(params.mileageKm) && params.mileageKm > 0
+      ? params.mileageKm
+      : ageYears * 15000;
+  const annualMileageKm = Math.min(200000, Math.max(1000, Math.round(finiteMileage / ageYears)));
+
+  const cleanBrand = matched?.brand ?? (params.brand.trim() || 'Vehículo');
+  const cleanLine = matched?.line ?? (params.line.trim() || 'Referencia');
+  const slug = `${cleanBrand}-${cleanLine}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+  const vehicle: VehicleParameters = {
+    id: matched ? `veh-used-${matched.code.toLowerCase()}` : `veh-used-${slug || 'custom'}`,
+    name: `${cleanBrand} ${cleanLine}`,
+    brand: cleanBrand,
+    line: cleanLine,
+    modelYear,
+    initialPrice: estimatedNewPriceV0,
+    currentAgeYears: Math.min(10, ageYears),
+    fasecoldaCode,
+    firstYearDropPct,
+    annualDepreciationRatePct,
+    salvageValuePct,
+    annualMileageKm,
+    maintenance: 'bueno',
+    usageType: 'particular',
+    accidentHistory: 'sin_siniestros',
+    fuelType,
+    expectedInflationPct: 5.5,
+    corporateTaxShieldPct: 35,
+    ...operational
+  };
+
+  return {
+    vehicle,
+    estimatedNewPriceV0,
+    isCatalogMatch
+  };
 }
