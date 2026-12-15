@@ -98,12 +98,44 @@ export interface VehicleAnalysisResult {
   };
 }
 
+export type TransmissionType = 'automatico' | 'mecanico' | 'cvt';
+
+export type UseCaseType = 'ciudad' | 'carretera' | 'trabajo' | 'familia';
+
+export type IssueSeverity = 'leve' | 'moderada' | 'critica';
+
+export interface KnownVehicleIssue {
+  titulo: string;
+  detalle: string;
+  gravedad: IssueSeverity;
+}
+
+export interface YearMarketBenchmark {
+  year: number;
+  min: number;
+  p25: number;
+  median: number;
+  p75: number;
+  max: number;
+  typicalKm: number;
+  sampleCount: number;
+}
+
+export interface MarketSnapshot {
+  observedMarketDecayPct: number;
+  avgSaleDays: number;
+  yearBenchmarks: YearMarketBenchmark[];
+}
+
 export interface OfficialSicFasecoldaVehicle {
   code: string;
   brand: string;
   line: string;
   category: 'Sedán' | 'Hatchback' | 'SUV Compacta' | 'SUV Mediana' | 'Camioneta Pick-Up' | 'Utilitario' | 'Premium' | 'Eléctrico/Híbrido';
   fuelType: FuelType;
+  transmission: TransmissionType;
+  passengers: number;
+  useCases: UseCaseType[];
   referencePriceNew: number; // Precio nuevo promedio 2025-2026
   historicalRetentionPct: number[]; // % retención histórica años 1 a 10 según guía Fasecolda
   typicalAnnualDecayPct: number;
@@ -114,4 +146,142 @@ export interface OfficialSicFasecoldaVehicle {
   whyRecommended?: string; // Justificación detallada comercial y actuarial
   pros?: string[]; // Puntos destacados de valor comercial
   targetAudience?: string; // Perfil idóneo de comprador
+  warrantySummary?: string;
+  strengths?: string[];
+  knownIssues?: KnownVehicleIssue[];
+  marketSnapshot?: MarketSnapshot;
+}
+
+export interface MarketGapAnalysis {
+  actuarialValue: number;
+  marketMedianValue: number;
+  marketP25Value: number;
+  marketP75Value: number;
+  referenceYear: number;
+  evaluatedAgeYears: number;
+  gapAmount: number; // marketMedianValue - actuarialValue
+  gapPct: number;
+  marketPosition: 'subvalorado_actuarial' | 'alineado' | 'sobrevalorado_mercado';
+  negotiationBand: {
+    apertura: number;
+    objetivo: number;
+    tope: number;
+  };
+  sourceLabel: string;
+}
+
+export interface ListingAppraisalInput {
+  brand: string;
+  line: string;
+  modelYear: number;
+  askingPrice: number;
+  mileageKm: number;
+  city?: string;
+  transmission?: TransmissionType;
+  fuelType?: FuelType;
+  referenceYear?: number;
+}
+
+export interface ListingScoreComponent {
+  key: 'precio' | 'fiabilidad' | 'liquidez' | 'valor' | 'costo_tenerlo';
+  label: string;
+  score: number;
+  weight: number;
+  detail: string;
+}
+
+export interface ListingAppraisalResult {
+  title: string;
+  brand: string;
+  line: string;
+  modelYear: number;
+  askingPrice: number;
+  mileageKm: number;
+  city: string;
+  matchedVehicleCode?: string;
+  isCatalogMatch: boolean;
+  verdict: 'oportunidad' | 'precio_justo' | 'por_encima' | 'caro';
+  verdictLabel: string;
+  verdictMessage: string;
+  globalScore: number;
+  scoreLabel: string;
+  components: ListingScoreComponent[];
+  priceBand: {
+    min: number;
+    p25: number;
+    median: number;
+    p75: number;
+    max: number;
+    cheaperThanPct: number;
+  };
+  negotiationBand: {
+    apertura: number;
+    objetivo: number;
+    tope: number;
+    suggestedDiscountVal: number;
+    suggestedDiscountPct: number;
+  };
+  mileageAnalysis: {
+    expectedKm: number;
+    actualKm: number;
+    deltaKm: number;
+    status: 'bajo_kilometraje' | 'normal' | 'alto_kilometraje';
+    detail: string;
+  };
+  warrantySummary?: string;
+  strengths: string[];
+  knownIssues: KnownVehicleIssue[];
+  sourceLabel: string;
+}
+
+export interface FinancialViabilityInput {
+  vehiclePrice: number;
+  downPayment: number;
+  termMonths: number;
+  annualInterestRatePct: number;
+  monthlyNetIncome: number;
+  estimatedMonthlyOpEx: number;
+  estimatedMonthlyDepreciation: number;
+}
+
+export interface FinancialViabilityResult {
+  financedAmount: number;
+  monthlyPayment: number;
+  monthlyOpEx: number;
+  monthlyTotalOutflow: number; // monthlyPayment + monthlyOpEx
+  monthlyTrueTco: number; // monthlyOpEx + monthlyDepreciation
+  paymentToIncomePct: number;
+  totalOutflowToIncomePct: number;
+  viabilityStatus: 'holgado' | 'ajustado' | 'riesgo';
+  viabilityLabel: string;
+  recommendation: string;
+}
+
+export interface RadarOpportunity {
+  code: string;
+  brand: string;
+  line: string;
+  category: OfficialSicFasecoldaVehicle['category'];
+  fuelType: FuelType;
+  modelYear: number;
+  streetMedianPrice: number;
+  streetP25Price: number;
+  actuarialFairValue: number;
+  favorableSpreadPct: number;
+  liquidityScore: OfficialSicFasecoldaVehicle['marketLiquidityScore'];
+  reliabilityScore: number;
+  resaleDaysAverage: number;
+  opportunityScore: number;
+  knownIssuesCount: number;
+  reason: string;
+}
+
+export interface MarketSummaryStats {
+  totalBrands: number;
+  totalModels: number;
+  totalYearBenchmarks: number;
+  totalSimulatedListings: number;
+  avgResaleDays: number;
+  topBrands: { brand: string; count: number }[];
+  sourceLabel: string;
 }
