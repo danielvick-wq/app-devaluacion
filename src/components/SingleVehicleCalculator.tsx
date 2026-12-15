@@ -311,7 +311,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                   type="number"
                   value={vehicle.modelYear || ''}
                   onChange={(e) => updateNumericField('modelYear', e.target.value, 2024)}
-                  className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-mono"
+                  className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-mono tabular-nums"
                 />
               </div>
 
@@ -333,7 +333,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
               <div className="col-span-2">
                 <div className="flex justify-between items-center mb-1">
                   <label htmlFor={vehicleInitialPriceInputId} className="text-[11px] text-slate-400 font-medium">Precio Adquisición / 0 km (V₀)</label>
-                  <span className="text-[11px] font-mono text-emerald-400">{formatCurrency(vehicle.initialPrice, currency)}</span>
+                  <span className="text-[11px] font-mono tabular-nums text-emerald-400">{formatCurrency(vehicle.initialPrice, currency)}</span>
                 </div>
                 <input
                   id={vehicleInitialPriceInputId}
@@ -341,7 +341,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                   step="500000"
                   value={vehicle.initialPrice || ''}
                   onChange={(e) => updateNumericField('initialPrice', e.target.value, 10000000)}
-                  className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-100 font-mono tabular-nums focus:outline-none focus:border-emerald-500"
                 />
                 {onOpenRecommender && (
                   <button
@@ -387,7 +387,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
               <div>
                 <div className="flex justify-between items-center text-xs mb-1">
                   <label htmlFor={vehicleFirstYearDropInputId} className="text-slate-400 text-[11px]">Devaluación 1er Año (Shock Concesionario):</label>
-                  <span className="font-mono text-cyan-400 font-bold">{vehicle.firstYearDropPct}%</span>
+                  <span className="font-mono tabular-nums text-cyan-400 font-bold">{vehicle.firstYearDropPct}%</span>
                 </div>
                 <input
                   id={vehicleFirstYearDropInputId}
@@ -410,7 +410,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
               <div>
                 <div className="flex justify-between items-center text-xs mb-1">
                   <label htmlFor={vehicleAnnualDeprecInputId} className="text-slate-400 text-[11px]">Tasa Anual de Decaimiento Post-Año 1 (d):</label>
-                  <span className="font-mono text-emerald-400 font-bold">{vehicle.annualDepreciationRatePct}% anual</span>
+                  <span className="font-mono tabular-nums text-emerald-400 font-bold">{vehicle.annualDepreciationRatePct}% anual</span>
                 </div>
                 <input
                   id={vehicleAnnualDeprecInputId}
@@ -433,7 +433,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
               <div>
                 <div className="flex justify-between items-center text-xs mb-1">
                   <label htmlFor={vehicleSalvagePctInputId} className="text-slate-400 text-[11px]">Valor de Salvamento Residual (Scrap Value):</label>
-                  <span className="font-mono text-amber-400 font-bold">{vehicle.salvageValuePct}% ({formatCurrency(analysis.salvageValue, currency)})</span>
+                  <span className="font-mono tabular-nums text-amber-400 font-bold">{vehicle.salvageValuePct}% ({formatCurrency(analysis.salvageValue, currency)})</span>
                 </div>
                 <input
                   id={vehicleSalvagePctInputId}
@@ -456,7 +456,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                 <Gauge className="h-4 w-4 text-amber-400" />
                 <span>3. Factores de Desgaste y Condición</span>
               </span>
-              <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
+              <span className={`text-[10px] font-mono tabular-nums px-2 py-0.5 rounded font-bold ${
                 analysis.combinedWearMultiplier >= 1.0 
                   ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' 
                   : 'bg-rose-950 text-rose-400 border border-rose-800'
@@ -469,7 +469,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
             <div>
               <div className="flex justify-between items-center text-xs mb-1">
                 <label htmlFor={vehicleMileageRangeId} className="text-slate-400 text-[11px]">Kilometraje Anual Promedio:</label>
-                <span className="font-mono text-slate-200 font-bold">{formatNumber(vehicle.annualMileageKm)} km/año</span>
+                <span className="font-mono tabular-nums text-slate-200 font-bold">{formatNumber(vehicle.annualMileageKm)} km/año</span>
               </div>
               <input
                 id={vehicleMileageRangeId}
@@ -621,7 +621,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
               <div className="col-span-2">
                 <div className="flex justify-between items-center mb-1">
                   <label htmlFor={vehicleTaxShieldPctInputId} className="text-[11px] text-slate-400">Escudo Fiscal Corporativo (Tasa Renta Deducible):</label>
-                  <span className="font-mono text-indigo-400 font-semibold">{vehicle.corporateTaxShieldPct}%</span>
+                  <span className="font-mono tabular-nums text-indigo-400 font-semibold">{vehicle.corporateTaxShieldPct}%</span>
                 </div>
                 <input
                   id={vehicleTaxShieldPctInputId}
@@ -678,7 +678,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs text-slate-400">Evaluar:</span>
-                  <span className="px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono font-bold text-xs">
+                  <span className="px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono tabular-nums font-bold text-xs">
                     {isZeroKm ? '0 km (Nuevo)' : `${targetYear} ${targetYear === 1 ? 'Año' : 'Años'}`}
                   </span>
                 </div>
@@ -697,7 +697,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                 onChange={(e) => onUpdateVehicle({ ...vehicle, currentAgeYears: Number(e.target.value) })}
                 className="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer"
               />
-              <div className="flex justify-between text-[11px] font-mono text-slate-400 mt-1">
+              <div className="flex justify-between text-[11px] font-mono tabular-nums text-slate-400 mt-1">
                 <span 
                   className={`cursor-pointer ${isZeroKm ? 'text-emerald-400 font-bold' : 'hover:text-slate-200'}`}
                   onClick={() => onUpdateVehicle({ ...vehicle, currentAgeYears: 0 })}
@@ -798,7 +798,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
               <div className="flex flex-wrap items-center gap-2">
                 {marketGap && (
                   <span
-                    className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                    className={`px-2.5 py-0.5 rounded text-[10px] font-mono tabular-nums font-bold border ${
                       marketGap.marketPosition === 'subvalorado_actuarial'
                         ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                         : marketGap.marketPosition === 'sobrevalorado_mercado'
@@ -830,9 +830,14 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                       <Eye className="h-3.5 w-3.5 text-cyan-400" />
                     )}
                     <span>
-                      {knownIssuesCount > 0
-                        ? `Ver Ficha y Fallas (${knownIssuesCount})`
-                        : 'Ver Ficha de Mercado'}
+                      {knownIssuesCount > 0 ? (
+                        <>
+                          Ver Ficha y Fallas (
+                          <span className="font-mono tabular-nums">{knownIssuesCount}</span>)
+                        </>
+                      ) : (
+                        'Ver Ficha de Mercado'
+                      )}
                     </span>
                   </button>
                 )}
@@ -849,7 +854,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                     <span className="text-sm font-bold text-cyan-400 font-mono tabular-nums block mt-0.5">
                       {formatCurrency(marketGap.actuarialValue, currency)}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <span className="text-[10px] text-slate-400 font-mono tabular-nums">
                       Modelo {vehicle.modelYear} vs ref. {marketGap.referenceYear}
                     </span>
                   </div>
@@ -922,7 +927,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                     <span className="flex items-center gap-1.5">
                       <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
                       <span>
-                        Se registran <strong className="font-mono">{knownIssuesCount}</strong>{' '}
+                        Se registran <strong className="font-mono tabular-nums">{knownIssuesCount}</strong>{' '}
                         {knownIssuesCount === 1
                           ? 'falla mecánica conocida'
                           : 'fallas mecánicas conocidas'}{' '}
@@ -1034,7 +1039,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                       <th className="py-2.5 px-3 text-right">Libros NIC 16</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/60 font-mono">
+                  <tbody className="divide-y divide-slate-800/60 font-mono tabular-nums">
                     {analysis.projections.map((p) => {
                       const isTarget = p.year === targetYear;
                       const isOptimal = p.year === analysis.optimalReplacementYear;
@@ -1089,7 +1094,7 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
             <span className="font-semibold text-slate-300 uppercase tracking-wider text-[11px] block">
               Auditoría de Factores Ponderados del Vehículo:
             </span>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-[11px]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono tabular-nums text-[11px]">
               <div className="bg-slate-950 p-2 rounded border border-slate-800">
                 <span className="text-slate-400 block text-[10px] uppercase">Penaliz. Kilometraje</span>
                 <span className={analysis.breakdown.mileagePenaltyPct > 0 ? 'text-rose-400' : 'text-emerald-400'}>

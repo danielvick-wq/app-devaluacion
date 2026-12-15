@@ -247,7 +247,7 @@ export const VehicleComparison: React.FC<VehicleComparisonProps> = ({
                   )}
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-slate-800 text-xs font-mono">
+                <div className="space-y-2 pt-2 border-t border-slate-800 text-xs font-mono tabular-nums">
                   <div className="flex justify-between">
                     <span className="text-slate-400">Precio Inicial:</span>
                     <span className="text-slate-200 font-semibold">{formatCurrency(item.vehicle.initialPrice, currency)}</span>
@@ -275,7 +275,7 @@ export const VehicleComparison: React.FC<VehicleComparisonProps> = ({
 
               <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
                 <span className="text-slate-400">Reemplazo Óptimo:</span>
-                <span className="font-mono text-emerald-400 font-semibold">Año {item.analysis.optimalReplacementYear}</span>
+                <span className="font-mono tabular-nums text-emerald-400 font-semibold">Año {item.analysis.optimalReplacementYear}</span>
               </div>
             </div>
           );
@@ -351,7 +351,7 @@ export const VehicleComparison: React.FC<VehicleComparisonProps> = ({
                 <th className="py-2.5 px-3 text-right">Año Reemplazo</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 font-mono">
+            <tbody className="divide-y divide-slate-800/60 font-mono tabular-nums">
               {analyzedVehicles.map((item, idx) => {
                 const proj3 = item.analysis.projections[2] ?? item.analysis.projections[item.analysis.projections.length - 1];
                 const proj5 = item.analysis.projections[4] ?? item.analysis.projections[item.analysis.projections.length - 1];

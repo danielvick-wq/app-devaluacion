@@ -475,7 +475,7 @@ function evaluateCandidate(
 
   const whySummary =
     official.whyRecommended ||
-    `${official.brand} ${official.line} es uno de los vehículos con mejor rotación en su rango de precio ($${formatCurrency(referenceMarketPrice, 'COP')}), destacando por su sólida retención de valor a 5 años y amplia red de servicio.`;
+    `${official.brand} ${official.line} es uno de los vehículos con mejor rotación en su rango de precio (${formatCurrency(referenceMarketPrice, 'COP')}), destacando por su sólida retención de valor a 5 años y amplia red de servicio.`;
 
   const detailedWhy = {
     marketLiquidity:

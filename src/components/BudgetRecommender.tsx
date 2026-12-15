@@ -215,11 +215,17 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
         Math.max(0, customDownPaymentCop ?? Math.round(primary.referenceMarketPrice * 0.2))
       )
     : 0;
-  const estimatedMonthlyOpExCop = primary
-    ? Math.round((primary.analysis.projections[0]?.annualOpEx ?? 0) / 12)
+  const viabilityProjectionIndex = primary
+    ? Math.min(Math.max(1, primary.vehicleParams.currentAgeYears ?? 1), 10) - 1
     : 0;
-  const estimatedMonthlyDepreciationCop = primary
-    ? Math.round(primary.analysis.projections[0]?.monthlyDepreciationVal ?? 0)
+  const viabilityProjection =
+    primary?.analysis.projections[viabilityProjectionIndex] ??
+    primary?.analysis.projections[0];
+  const estimatedMonthlyOpExCop = viabilityProjection
+    ? Math.round(viabilityProjection.annualOpEx / 12)
+    : 0;
+  const estimatedMonthlyDepreciationCop = viabilityProjection
+    ? Math.round(viabilityProjection.monthlyDepreciationVal)
     : 0;
 
   const financialViability = primary
@@ -831,7 +837,7 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
 
               <div className="flex items-center gap-1.5 text-xs text-slate-400">
                 <span>Inspeccionar al:</span>
-                <div className="inline-flex rounded-lg bg-slate-950 p-0.5 border border-slate-800 text-xs font-mono">
+                <div className="inline-flex rounded-lg bg-slate-950 p-0.5 border border-slate-800 text-xs font-mono tabular-nums">
                   {[1, 2, 3, 5, 10].map((yr) => (
                     <button
                       key={yr}
@@ -905,7 +911,7 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
                   <span className="text-sm font-black text-cyan-400 font-mono tabular-nums block">
                     {fmt(targetProjection.accumulatedTCO)}
                   </span>
-                  <span className="text-[10px] font-mono text-slate-400">
+                  <span className="text-[10px] font-mono tabular-nums text-slate-400">
                     Deprec. + OpEx {selectedTargetYear}a
                   </span>
                 </div>
@@ -1005,7 +1011,7 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
                       >
                         Cuota inicial ({currency})
                       </label>
-                      <div className="flex items-center gap-1 text-[10px] font-mono">
+                      <div className="flex items-center gap-1 text-[10px] font-mono tabular-nums">
                         {[0.2, 0.3, 0.5].map((pct) => (
                           <button
                             key={pct}
