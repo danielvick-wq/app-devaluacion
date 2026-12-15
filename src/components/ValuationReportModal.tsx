@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { VehicleParameters, VehicleAnalysisResult } from '../types/vehicle';
 import { formatCurrency, formatNumber } from '../lib/depreciationEngine';
 import { Printer, X, Calculator } from 'lucide-react';
@@ -16,11 +16,13 @@ export const ValuationReportModal: React.FC<ValuationReportModalProps> = ({
   currency,
   onClose
 }) => {
-  const currentDate = new Date().toLocaleDateString('es-CO', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  });
+  const [currentDate] = useState(() =>
+    new Date().toLocaleDateString('es-CO', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    })
+  );
 
   // Identificador de dictamen estable para evitar mutaciones en re-renders
   const registrationId = useMemo(() => {

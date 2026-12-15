@@ -2,15 +2,28 @@ import React, { useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import '../lib/chartSetup';
 import type { VehicleParameters } from '../types/vehicle';
-import { analyzeVehicleDepreciation, formatCurrency, formatNumber } from '../lib/depreciationEngine';
+import {
+  analyzeVehicleDepreciation,
+  findFasecoldaVehicle,
+  formatCurrency,
+  formatNumber
+} from '../lib/depreciationEngine';
 import { FASECOLDA_SIC_DATABASE } from '../data/sicFasecoldaData';
-import { GitCompare, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  Database,
+  Eye,
+  GitCompare,
+  ShieldCheck,
+  Trash2
+} from 'lucide-react';
 import type { TooltipItem } from 'chart.js';
 
 interface VehicleComparisonProps {
   vehicles: VehicleParameters[];
   onRemoveVehicle: (id: string) => void;
   onAddPresetVehicle: (code: string) => void;
+  onOpenModelSheet?: (code: string) => void;
   currency: 'COP' | 'USD';
 }
 
@@ -25,16 +38,30 @@ export const VehicleComparison: React.FC<VehicleComparisonProps> = ({
   vehicles,
   onRemoveVehicle,
   onAddPresetVehicle,
+  onOpenModelSheet,
   currency
 }) => {
   const [comparisonHorizonYears, setComparisonHorizonYears] = useState<number>(5);
   const [metricMode, setMetricMode] = useState<'retention_pct' | 'nominal_price' | 'tco_total'>('retention_pct');
 
   // Analizamos cada vehículo para el horizonte de comparación (hasta 10 años)
-  const analyzedVehicles = vehicles.map(v => ({
-    vehicle: v,
-    analysis: analyzeVehicleDepreciation(v, 10, 'exponential_continuous')
-  }));
+  const analyzedVehicles = vehicles.map(v => {
+    const matched = findFasecoldaVehicle(v);
+    const benchmarks = matched?.marketSnapshot?.yearBenchmarks ?? [];
+    const exactBenchmark = benchmarks.find(b => b.year === v.modelYear);
+    const latestBenchmark =
+      benchmarks.length > 0
+        ? benchmarks.reduce((best, cur) => (cur.year > best.year ? cur : best), benchmarks[0])
+        : undefined;
+    const marketBenchmark = exactBenchmark ?? latestBenchmark;
+
+    return {
+      vehicle: v,
+      analysis: analyzeVehicleDepreciation(v, 10, 'exponential_continuous'),
+      matched,
+      marketBenchmark
+    };
+  });
 
   // Sincronizamos las etiquetas del gráfico con el horizonte seleccionado (3, 5, 7 o 10 años)
   const baseLabels = ['0 km', 'Año 1', 'Año 2', 'Año 3', 'Año 4', 'Año 5', 'Año 6', 'Año 7', 'Año 8', 'Año 9', 'Año 10'];
@@ -359,6 +386,178 @@ export const VehicleComparison: React.FC<VehicleComparisonProps> = ({
                     </td>
                     <td className="py-2.5 px-3 text-right text-emerald-400 font-semibold">
                       Año {item.analysis.optimalReplacementYear}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Comparativa de Mercado Usado & Riesgo Mecánico */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-cyan-400 shrink-0" />
+            <div>
+              <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider block">
+                Comparativa de Mercado Usado & Riesgo Mecánico
+              </span>
+              <span className="text-[11px] text-slate-400">
+                Bandas de precio usado, liquidez en vitrina, garantía de respaldo y fallas conocidas
+              </span>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800 text-[10px] font-mono text-slate-400 shrink-0">
+            <Database className="h-3 w-3 text-indigo-400" />
+            <span>Referencia Local SIC/Fasecolda + Mercado Curado</span>
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-950 text-slate-400 uppercase text-[10px] font-mono tracking-wider border-b border-slate-800">
+              <tr>
+                <th className="py-2.5 px-3">Vehículo</th>
+                <th className="py-2.5 px-3 text-right">Mediana Usada</th>
+                <th className="py-2.5 px-3 text-right">Rango P25–P75</th>
+                <th className="py-2.5 px-3 text-right">Liquidez & Reventa</th>
+                <th className="py-2.5 px-3 text-right">Confiabilidad</th>
+                <th className="py-2.5 px-3">Garantía / Respaldo</th>
+                <th className="py-2.5 px-3 text-right">Fallas Críticas</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/60 font-mono tabular-nums">
+              {analyzedVehicles.map((item, idx) => {
+                const color = COMPARISON_COLORS[idx % COMPARISON_COLORS.length];
+                const matched = item.matched;
+                const benchmark = item.marketBenchmark;
+                const issues = matched?.knownIssues ?? [];
+                const criticalIssues = issues.filter(i => i.gravedad === 'critica').length;
+                const avgDays =
+                  matched?.marketSnapshot?.avgSaleDays ?? matched?.resaleDaysAverage;
+
+                return (
+                  <tr key={`${item.vehicle.id}-market`} className="hover:bg-slate-800/40 text-slate-300">
+                    <td className="py-2.5 px-3 font-sans">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: color.border }}
+                        />
+                        <div>
+                          <span className="text-slate-100 font-bold block">
+                            {item.vehicle.brand} {item.vehicle.line}
+                          </span>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            {matched ? matched.code : 'Personalizado'}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="py-2.5 px-3 text-right">
+                      {benchmark ? (
+                        <div>
+                          <span className="text-slate-100 font-bold block">
+                            {formatCurrency(benchmark.median, currency)}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            Mod. {benchmark.year}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
+                    </td>
+
+                    <td className="py-2.5 px-3 text-right text-slate-300">
+                      {benchmark ? (
+                        <span>
+                          {formatCurrency(benchmark.p25, currency)} –{' '}
+                          {formatCurrency(benchmark.p75, currency)}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
+                    </td>
+
+                    <td className="py-2.5 px-3 text-right">
+                      {matched ? (
+                        <div>
+                          <span
+                            className={`font-semibold block ${
+                              matched.marketLiquidityScore === 'Alta'
+                                ? 'text-emerald-400'
+                                : matched.marketLiquidityScore === 'Media'
+                                  ? 'text-amber-400'
+                                  : 'text-rose-400'
+                            }`}
+                          >
+                            {matched.marketLiquidityScore}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            ~{avgDays ?? 25} días
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
+                    </td>
+
+                    <td className="py-2.5 px-3 text-right">
+                      {matched ? (
+                        <span className="text-cyan-400 font-bold">
+                          {matched.reliabilityScore.toFixed(1)} / 10
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
+                    </td>
+
+                    <td className="py-2.5 px-3 font-sans text-[11px] text-slate-300 max-w-xs">
+                      {matched?.warrantySummary ?? (
+                        <span className="text-slate-500">Sin ficha de catálogo</span>
+                      )}
+                    </td>
+
+                    <td className="py-2.5 px-3 text-right">
+                      {matched ? (
+                        onOpenModelSheet ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenModelSheet(matched.code)}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-semibold transition-colors ${
+                              criticalIssues > 0
+                                ? 'bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 border-rose-700/70'
+                                : issues.length > 0
+                                  ? 'bg-amber-950/60 hover:bg-amber-900/60 text-amber-300 border-amber-700/70'
+                                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                            }`}
+                            title="Abrir Ficha de Mercado y Fallas"
+                          >
+                            {criticalIssues > 0 ? (
+                              <AlertTriangle className="h-3 w-3 text-rose-400" />
+                            ) : (
+                              <Eye className="h-3 w-3 text-cyan-400" />
+                            )}
+                            <span>
+                              {criticalIssues} crít. / {issues.length} tot.
+                            </span>
+                          </button>
+                        ) : (
+                          <span
+                            className={
+                              criticalIssues > 0 ? 'text-rose-400 font-bold' : 'text-slate-300'
+                            }
+                          >
+                            {criticalIssues} crít. / {issues.length} tot.
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
                     </td>
                   </tr>
                 );

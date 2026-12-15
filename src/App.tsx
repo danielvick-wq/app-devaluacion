@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
-import type { VehicleParameters, OfficialSicFasecoldaVehicle, ModelType, FuelType } from './types/vehicle';
-import { analyzeVehicleDepreciation } from './lib/depreciationEngine';
+import type { VehicleParameters, OfficialSicFasecoldaVehicle, ModelType } from './types/vehicle';
+import {
+  analyzeVehicleDepreciation,
+  buildVehicleParametersFromUsedListing
+} from './lib/depreciationEngine';
+import { buildOperationalParameters } from './lib/recommendationEngine';
 import { FASECOLDA_SIC_DATABASE } from './data/sicFasecoldaData';
-import { Header } from './components/Header';
+import { Header, type TabId } from './components/Header';
+import { ListingAnalyzer } from './components/ListingAnalyzer';
 import { BudgetRecommender } from './components/BudgetRecommender';
 import { SingleVehicleCalculator } from './components/SingleVehicleCalculator';
 import { VehicleComparison } from './components/VehicleComparison';
 import { SicFasecoldaExplorer } from './components/SicFasecoldaExplorer';
+import { MarketRadar } from './components/MarketRadar';
+import { ModelMarketSheet } from './components/ModelMarketSheet';
 import { EconomicTheoryGuide } from './components/EconomicTheoryGuide';
 import { ValuationReportModal } from './components/ValuationReportModal';
 import { Check } from 'lucide-react';
@@ -92,7 +99,7 @@ const DEFAULT_COMPARISON_LIST: VehicleParameters[] = [
 ];
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'recommender' | 'calculator' | 'comparison' | 'database' | 'theory'>('recommender');
+  const [activeTab, setActiveTab] = useState<TabId>('recommender');
   const [currency, setCurrency] = useState<'COP' | 'USD'>('COP');
   const [selectedModel, setSelectedModel] = useState<ModelType>('exponential_continuous');
   const [projectionYears, setProjectionYears] = useState<number>(10);
@@ -100,6 +107,7 @@ export const App: React.FC = () => {
   const [activeVehicle, setActiveVehicle] = useState<VehicleParameters>(DEFAULT_VEHICLE);
   const [recommenderBudget, setRecommenderBudget] = useState<number>(DEFAULT_VEHICLE.initialPrice);
   const [comparisonVehicles, setComparisonVehicles] = useState<VehicleParameters[]>(DEFAULT_COMPARISON_LIST);
+  const [activeModelSheetVehicle, setActiveModelSheetVehicle] = useState<OfficialSicFasecoldaVehicle | null>(null);
   const [showPrintReport, setShowPrintReport] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -120,30 +128,60 @@ export const App: React.FC = () => {
     return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   };
 
-  // Estimador paramétrico de costos operativos para evitar herencias erróneas
-  const estimateOperationalParameters = (price: number, fuelType: FuelType, category: string) => {
-    const annualInsuranceCost = Math.round(price * 0.032);
-    let taxRate = 0.015;
-    if (price > 121000000) taxRate = 0.035;
-    else if (price > 54000000) taxRate = 0.025;
-    const annualTaxCost = Math.round(price * taxRate);
+  const buildCatalogVehicleParams = (
+    item: OfficialSicFasecoldaVehicle,
+    targetYear?: number,
+    idPrefix = 'veh'
+  ): VehicleParameters => {
+    if (targetYear !== undefined && targetYear < 2026) {
+      const benchmark = item.marketSnapshot?.yearBenchmarks?.find(b => b.year === targetYear);
+      const age = Math.max(1, 2026 - targetYear);
+      const { vehicle } = buildVehicleParametersFromUsedListing({
+        brand: item.brand,
+        line: item.line,
+        modelYear: targetYear,
+        askingPrice: benchmark?.median ?? item.referencePriceNew,
+        mileageKm: benchmark?.typicalKm ?? age * 15000,
+        fuelType: item.fuelType,
+        fasecoldaCode: item.code,
+        referenceYear: 2026
+      });
+      return { ...vehicle, id: generateUniqueId(idPrefix) };
+    }
 
-    let maintBase = 1400000;
-    if (category === 'Premium') maintBase = 4500000;
-    else if (category === 'Camioneta Pick-Up' || category === 'SUV Mediana') maintBase = 2200000;
-    else if (category === 'Hatchback') maintBase = 1100000;
+    const estimatedOps = buildOperationalParameters(
+      item.referencePriceNew,
+      item.fuelType,
+      item.category
+    );
 
-    let fuelPerKm = 450;
-    if (fuelType === 'electrico') fuelPerKm = 160;
-    else if (fuelType === 'hibrido') fuelPerKm = 310;
-    else if (fuelType === 'diesel') fuelPerKm = 390;
-
-    return { annualInsuranceCost, annualTaxCost, annualMaintenanceBaseCost: maintBase, fuelCostPerKm: fuelPerKm };
+    return {
+      ...DEFAULT_VEHICLE,
+      id: generateUniqueId(idPrefix),
+      name: `${item.brand} ${item.line}`,
+      brand: item.brand,
+      line: item.line,
+      modelYear: 2025,
+      currentAgeYears: 5,
+      fasecoldaCode: item.code,
+      initialPrice: item.referencePriceNew,
+      fuelType: item.fuelType,
+      annualDepreciationRatePct: item.typicalAnnualDecayPct,
+      firstYearDropPct: Number((100 - item.historicalRetentionPct[0]).toFixed(1)),
+      salvageValuePct: item.category === 'Premium' ? 12 : 16,
+      ...estimatedOps
+    };
   };
 
   const handleResetVehicle = () => {
     setActiveVehicle({ ...DEFAULT_VEHICLE, id: generateUniqueId('veh') });
     showNotification('Parámetros restablecidos a la configuración base.');
+  };
+
+  const handleSendToValuator = (vehicle: VehicleParameters) => {
+    setActiveVehicle({ ...vehicle, id: generateUniqueId('veh') });
+    setActiveTab('calculator');
+    showNotification(`Cargado en Valuador: ${vehicle.brand} ${vehicle.line} (${vehicle.modelYear})`);
   };
 
   const handleAddVehicleToComparison = (v: VehicleParameters) => {
@@ -173,44 +211,43 @@ export const App: React.FC = () => {
       return;
     }
 
-    const estimatedOps = estimateOperationalParameters(preset.referencePriceNew, preset.fuelType, preset.category);
-
-    const newVeh: VehicleParameters = {
-      ...DEFAULT_VEHICLE,
-      id: generateUniqueId('veh-comp'),
-      name: `${preset.brand} ${preset.line}`,
-      brand: preset.brand,
-      line: preset.line,
-      fasecoldaCode: preset.code,
-      initialPrice: preset.referencePriceNew,
-      fuelType: preset.fuelType,
-      annualDepreciationRatePct: preset.typicalAnnualDecayPct,
-      firstYearDropPct: Number((100 - preset.historicalRetentionPct[0]).toFixed(1)),
-      ...estimatedOps
-    };
-
+    const newVeh = buildCatalogVehicleParams(preset, undefined, 'veh-comp');
     setComparisonVehicles([...comparisonVehicles, newVeh]);
     showNotification(`${preset.brand} ${preset.line} agregado al comparador.`);
   };
 
-  const handleSelectFromDatabase = (item: OfficialSicFasecoldaVehicle) => {
-    const estimatedOps = estimateOperationalParameters(item.referencePriceNew, item.fuelType, item.category);
+  const handleAddCatalogToComparison = (
+    item: OfficialSicFasecoldaVehicle,
+    targetYear?: number
+  ) => {
+    if (comparisonVehicles.length >= 4) {
+      showNotification('Límite alcanzado: Máximo 4 vehículos en comparación simultánea.');
+      return;
+    }
+    const newVeh = buildCatalogVehicleParams(item, targetYear, 'veh-comp');
+    setComparisonVehicles([...comparisonVehicles, newVeh]);
+    const yearTag = targetYear !== undefined && targetYear < 2026 ? ` (${targetYear})` : '';
+    showNotification(`${item.brand} ${item.line}${yearTag} añadido al comparador.`);
+    setActiveTab('comparison');
+  };
 
-    setActiveVehicle({
-      ...activeVehicle,
-      id: generateUniqueId('veh'),
-      name: `${item.brand} ${item.line}`,
-      brand: item.brand,
-      line: item.line,
-      fasecoldaCode: item.code,
-      initialPrice: item.referencePriceNew,
-      fuelType: item.fuelType,
-      annualDepreciationRatePct: item.typicalAnnualDecayPct,
-      firstYearDropPct: Number((100 - item.historicalRetentionPct[0]).toFixed(1)),
-      ...estimatedOps
-    });
+  const handleSelectFromDatabase = (
+    item: OfficialSicFasecoldaVehicle,
+    targetYear?: number
+  ) => {
+    const nextVehicle = buildCatalogVehicleParams(item, targetYear, 'veh');
+    setActiveVehicle(nextVehicle);
     setActiveTab('calculator');
-    showNotification(`Cargado en Valuador: ${item.brand} ${item.line}`);
+    const yearTag =
+      targetYear !== undefined && targetYear < 2026 ? ` (${targetYear})` : ' (0 km ref.)';
+    showNotification(`Cargado en Valuador: ${item.brand} ${item.line}${yearTag}`);
+  };
+
+  const handleOpenModelSheetByCode = (code: string) => {
+    const found = FASECOLDA_SIC_DATABASE.find(item => item.code === code);
+    if (found) {
+      setActiveModelSheetVehicle(found);
+    }
   };
 
   // Exportar Proyección a CSV con sanitización estricta (RFC 4180 & Anti-Formula Injection)
@@ -303,10 +340,20 @@ export const App: React.FC = () => {
 
       {/* Contenido Dinámico Principal */}
       <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 ${showPrintReport ? 'no-print' : ''}`}>
+        {activeTab === 'analyzer' && (
+          <ListingAnalyzer
+            currency={currency}
+            onSendToValuator={handleSendToValuator}
+            onAddToComparison={handleAddVehicleToComparison}
+            onOpenModelSheet={handleOpenModelSheetByCode}
+          />
+        )}
+
         {activeTab === 'recommender' && (
           <BudgetRecommender
             onSelectVehicleForValuation={handleSelectFromDatabase}
             onAddVehicleToComparison={handleAddVehicleToComparison}
+            onOpenModelSheet={handleOpenModelSheetByCode}
             currency={currency}
             initialBudget={recommenderBudget}
           />
@@ -323,6 +370,7 @@ export const App: React.FC = () => {
             onChangeProjectionYears={setProjectionYears}
             onAddVehicleToComparison={handleAddVehicleToComparison}
             onOpenRecommender={handleOpenRecommender}
+            onOpenModelSheet={handleOpenModelSheetByCode}
           />
         )}
 
@@ -331,6 +379,7 @@ export const App: React.FC = () => {
             vehicles={comparisonVehicles}
             onRemoveVehicle={handleRemoveVehicleFromComparison}
             onAddPresetVehicle={handleAddPresetToComparison}
+            onOpenModelSheet={handleOpenModelSheetByCode}
             currency={currency}
           />
         )}
@@ -339,6 +388,16 @@ export const App: React.FC = () => {
           <SicFasecoldaExplorer
             onSelectVehicleForValuation={handleSelectFromDatabase}
             currency={currency}
+            onOpenModelSheet={setActiveModelSheetVehicle}
+            onAddToComparison={handleAddCatalogToComparison}
+          />
+        )}
+
+        {activeTab === 'radar' && (
+          <MarketRadar
+            currency={currency}
+            onOpenModelSheet={setActiveModelSheetVehicle}
+            onLoadInValuator={handleSelectFromDatabase}
           />
         )}
 
@@ -360,6 +419,23 @@ export const App: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      {/* Modal de Ficha de Mercado & Fallas (Accesible desde cualquier pestaña) */}
+      {activeModelSheetVehicle && (
+        <ModelMarketSheet
+          vehicle={activeModelSheetVehicle}
+          currency={currency}
+          onClose={() => setActiveModelSheetVehicle(null)}
+          onLoadInValuator={(v, targetYear) => {
+            setActiveModelSheetVehicle(null);
+            handleSelectFromDatabase(v, targetYear);
+          }}
+          onAddToComparison={(v, targetYear) => {
+            setActiveModelSheetVehicle(null);
+            handleAddCatalogToComparison(v, targetYear);
+          }}
+        />
+      )}
 
       {/* Modal de Dictamen Pericial Imprimible */}
       {showPrintReport && (

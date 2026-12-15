@@ -1,6 +1,12 @@
 import React, { useState, useId } from 'react';
 import type { VehicleParameters, ModelType, FuelType, MaintenanceCondition, UsageType, AccidentHistory } from '../types/vehicle';
-import { analyzeVehicleDepreciation, formatCurrency, formatNumber } from '../lib/depreciationEngine';
+import {
+  analyzeVehicleDepreciation,
+  calculateMarketGapAnalysis,
+  findFasecoldaVehicle,
+  formatCurrency,
+  formatNumber
+} from '../lib/depreciationEngine';
 import { FASECOLDA_SIC_DATABASE } from '../data/sicFasecoldaData';
 import { MetricCard } from './MetricCard';
 import { DepreciationChart } from './DepreciationChart';
@@ -15,7 +21,10 @@ import {
   Info, 
   Clock, 
   Layers,
-  AlertTriangle
+  AlertTriangle,
+  Handshake,
+  Eye,
+  Database
 } from 'lucide-react';
 
 interface SingleVehicleCalculatorProps {
@@ -28,6 +37,7 @@ interface SingleVehicleCalculatorProps {
   onChangeProjectionYears: (y: number) => void;
   onAddVehicleToComparison: (v: VehicleParameters) => void;
   onOpenRecommender?: (budget: number) => void;
+  onOpenModelSheet?: (code: string) => void;
 }
 
 export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = ({
@@ -39,7 +49,8 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
   projectionYears,
   onChangeProjectionYears,
   onAddVehicleToComparison,
-  onOpenRecommender
+  onOpenRecommender,
+  onOpenModelSheet
 }) => {
   const [activeView, setActiveView] = useState<'chart_decay' | 'chart_terborgh' | 'table_data'>('chart_decay');
   const [showFormulaModal, setShowFormulaModal] = useState<boolean>(false);
@@ -68,6 +79,9 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
 
   // Ejecutamos el análisis con el motor matemático
   const analysis = analyzeVehicleDepreciation(vehicle, projectionYears, selectedModel);
+  const marketGap = calculateMarketGapAnalysis(vehicle, analysis);
+  const matchedCatalog = findFasecoldaVehicle(vehicle);
+  const knownIssuesCount = matchedCatalog?.knownIssues?.length ?? 0;
   const userAge = vehicle.currentAgeYears ?? 5;
   const isZeroKm = userAge === 0;
   const targetYear = isZeroKm ? 0 : Math.min(Math.max(1, userAge), projectionYears);
@@ -761,6 +775,168 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
               trendText="Recomendación Flota"
               badge="Actuarial"
             />
+          </div>
+
+          {/* Contraste Actuarial vs. Mercado Usado */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Handshake className="h-4 w-4 text-emerald-400 shrink-0" />
+                <div>
+                  <span className="text-xs font-semibold text-slate-100 uppercase tracking-wider block">
+                    Contraste Actuarial vs. Mercado Usado
+                  </span>
+                  <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                    <Database className="h-3 w-3 text-indigo-400" />
+                    <span>
+                      {marketGap?.sourceLabel ?? 'Referencia Local SIC/Fasecolda + Mercado Curado'}
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {marketGap && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                      marketGap.marketPosition === 'subvalorado_actuarial'
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                        : marketGap.marketPosition === 'sobrevalorado_mercado'
+                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                          : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
+                    }`}
+                  >
+                    {marketGap.marketPosition === 'subvalorado_actuarial'
+                      ? `Mercado ${marketGap.gapPct}% bajo actuarial`
+                      : marketGap.marketPosition === 'sobrevalorado_mercado'
+                        ? `Mercado +${marketGap.gapPct}% sobre actuarial`
+                        : `Alineado (${marketGap.gapPct > 0 ? '+' : ''}${marketGap.gapPct}%)`}
+                  </span>
+                )}
+
+                {matchedCatalog && onOpenModelSheet && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenModelSheet(matchedCatalog.code)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                      knownIssuesCount > 0
+                        ? 'bg-amber-950/60 hover:bg-amber-900/60 text-amber-200 border-amber-700/70'
+                        : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+                    }`}
+                  >
+                    {knownIssuesCount > 0 ? (
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5 text-cyan-400" />
+                    )}
+                    <span>
+                      {knownIssuesCount > 0
+                        ? `Ver Ficha y Fallas (${knownIssuesCount})`
+                        : 'Ver Ficha de Mercado'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {marketGap ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span className="text-[10px] text-slate-400 uppercase font-mono block">
+                      Valor Actuarial (Edad {marketGap.evaluatedAgeYears}a)
+                    </span>
+                    <span className="text-sm font-bold text-cyan-400 font-mono tabular-nums block mt-0.5">
+                      {formatCurrency(marketGap.actuarialValue, currency)}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      Modelo {vehicle.modelYear} vs ref. {marketGap.referenceYear}
+                    </span>
+                  </div>
+
+                  <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span className="text-[10px] text-slate-400 uppercase font-mono block">
+                      Mediana Mercado Usado
+                    </span>
+                    <span className="text-sm font-bold text-slate-100 font-mono tabular-nums block mt-0.5">
+                      {formatCurrency(marketGap.marketMedianValue, currency)}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono tabular-nums">
+                      P25–P75: {formatCurrency(marketGap.marketP25Value, currency)} –{' '}
+                      {formatCurrency(marketGap.marketP75Value, currency)}
+                    </span>
+                  </div>
+
+                  <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span className="text-[10px] text-slate-400 uppercase font-mono block">
+                      Brecha Mercado vs. Actuarial
+                    </span>
+                    <span
+                      className={`text-sm font-bold font-mono tabular-nums block mt-0.5 ${
+                        marketGap.gapPct >= 4
+                          ? 'text-amber-400'
+                          : marketGap.gapPct <= -4
+                            ? 'text-emerald-400'
+                            : 'text-cyan-400'
+                      }`}
+                    >
+                      {marketGap.gapPct > 0 ? '+' : ''}
+                      {marketGap.gapPct}% ({marketGap.gapAmount >= 0 ? '+' : ''}
+                      {formatCurrency(marketGap.gapAmount, currency)})
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      {marketGap.marketPosition.replace('_', ' ')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[11px] font-mono tabular-nums">
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase block">
+                      Oferta Apertura
+                    </span>
+                    <span className="text-emerald-400 font-bold">
+                      {formatCurrency(marketGap.negotiationBand.apertura, currency)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase block">
+                      Precio Objetivo
+                    </span>
+                    <span className="text-cyan-400 font-bold">
+                      {formatCurrency(marketGap.negotiationBand.objetivo, currency)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase block">
+                      Tope Máximo
+                    </span>
+                    <span className="text-amber-400 font-bold">
+                      {formatCurrency(marketGap.negotiationBand.tope, currency)}
+                    </span>
+                  </div>
+                </div>
+
+                {matchedCatalog && knownIssuesCount > 0 && (
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-amber-300 bg-amber-950/25 border border-amber-800/40 rounded-lg px-3 py-2">
+                    <span className="flex items-center gap-1.5">
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                      <span>
+                        Se registran <strong className="font-mono">{knownIssuesCount}</strong>{' '}
+                        {knownIssuesCount === 1
+                          ? 'falla mecánica conocida'
+                          : 'fallas mecánicas conocidas'}{' '}
+                        para {matchedCatalog.brand} {matchedCatalog.line}.
+                      </span>
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400">
+                Vehículo personalizado sin referencia directa en el catálogo local SIC/Fasecolda. Selecciona una plantilla oficial para habilitar contraste de precios usados y fallas mecánicas.
+              </p>
+            )}
           </div>
 
           {/* Pestañas de Vista Gráfica / Tabular */}

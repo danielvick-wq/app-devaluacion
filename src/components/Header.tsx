@@ -1,18 +1,29 @@
 import React from 'react';
-import { 
+import {
   Sparkles,
-  Calculator, 
-  GitCompare, 
-  Database, 
-  BookOpen, 
-  Printer, 
-  Download, 
-  RotateCcw
+  Calculator,
+  GitCompare,
+  Database,
+  BookOpen,
+  Printer,
+  Download,
+  RotateCcw,
+  ScanSearch,
+  Compass
 } from 'lucide-react';
 
+export type TabId =
+  | 'analyzer'
+  | 'recommender'
+  | 'calculator'
+  | 'comparison'
+  | 'database'
+  | 'radar'
+  | 'theory';
+
 interface HeaderProps {
-  activeTab: 'recommender' | 'calculator' | 'comparison' | 'database' | 'theory';
-  setActiveTab: (tab: 'recommender' | 'calculator' | 'comparison' | 'database' | 'theory') => void;
+  activeTab: TabId;
+  setActiveTab: (tab: TabId) => void;
   currency: 'COP' | 'USD';
   setCurrency: (c: 'COP' | 'USD') => void;
   onPrintReport: () => void;
@@ -109,65 +120,31 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Barra de Navegación por Pestañas */}
         <nav className="flex space-x-1 border-t border-slate-800/80 pt-2 pb-1 overflow-x-auto">
-          <button
-            onClick={() => setActiveTab('recommender')}
-            className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-t-md transition-colors duration-150 ease-out border-b-2 whitespace-nowrap ${
-              activeTab === 'recommender'
-                ? 'border-emerald-400 text-emerald-400 bg-slate-800/60 font-semibold'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-            }`}
-          >
-            <Sparkles className="h-4 w-4" />
-            <span>Asesor por Presupuesto</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('calculator')}
-            className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-t-md transition-colors duration-150 ease-out border-b-2 whitespace-nowrap ${
-              activeTab === 'calculator'
-                ? 'border-emerald-400 text-emerald-400 bg-slate-800/60 font-semibold'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-            }`}
-          >
-            <Calculator className="h-4 w-4" />
-            <span>Valuador & Proyección Temporal</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('comparison')}
-            className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-t-md transition-colors duration-150 ease-out border-b-2 whitespace-nowrap ${
-              activeTab === 'comparison'
-                ? 'border-emerald-400 text-emerald-400 bg-slate-800/60 font-semibold'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-            }`}
-          >
-            <GitCompare className="h-4 w-4" />
-            <span>Comparador Multi-Vehículo</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('database')}
-            className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-t-md transition-colors duration-150 ease-out border-b-2 whitespace-nowrap ${
-              activeTab === 'database'
-                ? 'border-emerald-400 text-emerald-400 bg-slate-800/60 font-semibold'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-            }`}
-          >
-            <Database className="h-4 w-4" />
-            <span>Tablas Oficiales SIC / Fasecolda</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('theory')}
-            className={`flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-t-md transition-colors duration-150 ease-out border-b-2 whitespace-nowrap ${
-              activeTab === 'theory'
-                ? 'border-emerald-400 text-emerald-400 bg-slate-800/60 font-semibold'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-            }`}
-          >
-            <BookOpen className="h-4 w-4" />
-            <span>Fundamentos Económicos & Fórmulas</span>
-          </button>
+          {(
+            [
+              { id: 'analyzer', label: 'Analizar Aviso', icon: ScanSearch },
+              { id: 'recommender', label: '¿Qué compro?', icon: Sparkles },
+              { id: 'calculator', label: 'Valuador', icon: Calculator },
+              { id: 'comparison', label: 'Comparador', icon: GitCompare },
+              { id: 'database', label: 'Mercado & SIC', icon: Database },
+              { id: 'radar', label: 'Radar de Mercado', icon: Compass },
+              { id: 'theory', label: 'Fundamentos', icon: BookOpen }
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-md transition-colors duration-150 ease-out border-b-2 whitespace-nowrap ${
+                activeTab === id
+                  ? 'border-emerald-400 text-emerald-400 bg-slate-800/60 font-semibold'
+                  : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span>{label}</span>
+            </button>
+          ))}
         </nav>
       </div>
     </header>
