@@ -268,6 +268,9 @@ export const ListingAnalyzer: React.FC<ListingAnalyzerProps> = ({
 
     const nextBrand = parsed.brand ?? brand;
     const isKnownBrand = uniqueBrands.includes(nextBrand);
+    const brandChanged = Boolean(
+      parsed.brand && parsed.brand.toLowerCase() !== brand.trim().toLowerCase()
+    );
 
     if (parsed.brand) {
       setBrand(parsed.brand);
@@ -283,6 +286,10 @@ export const ListingAnalyzer: React.FC<ListingAnalyzerProps> = ({
         setFuelType(catalogMatch.fuelType);
         setTransmission(catalogMatch.transmission);
       }
+    } else if (brandChanged) {
+      setLine('');
+      setFuelType('gasolina');
+      setTransmission('automatico');
     }
 
     if (parsed.modelYear !== undefined) {
