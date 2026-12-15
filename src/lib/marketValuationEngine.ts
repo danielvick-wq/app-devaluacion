@@ -285,8 +285,7 @@ function extractModelYear(text: string): number | undefined {
   const withoutKmOrPrice = text
     .replace(/\$\s*[\d.,]+/g, ' ')
     .replace(/\b[\d.,]+\s*(?:km|kms|kilometros|kilómetros)\b/gi, ' ');
-  const normalized = withoutKmOrPrice.replace(/[-_/]+/g, ' ');
-  const yearMatch = normalized.match(/(?<![\d.,])(199[89]|20[01]\d|202[0-7])(?![\d.,]|cc)/i);
+  const yearMatch = withoutKmOrPrice.match(/(?<![\d.,])(199[89]|20[01]\d|202[0-7])(?![\d.,]|cc)/i);
   if (!yearMatch) return undefined;
   const year = Number(yearMatch[1]);
   return year >= 1998 && year <= 2027 ? year : undefined;
@@ -369,11 +368,12 @@ export function parseListingInput(rawTextOrUrl: string): ParsedListingTokens {
   }
 
   const sanitized = sanitizeInputForTokenParsing(rawTextOrUrl);
-  const spacedNormalized = normalizeText(sanitized.replace(/[-_/]+/g, ' '));
+  const spacedSanitized = sanitized.replace(/[-_/]+/g, ' ');
+  const spacedNormalized = normalizeText(spacedSanitized);
 
-  const modelYear = extractModelYear(sanitized);
-  const price = extractPriceCop(sanitized);
-  const mileageKm = extractMileageKm(sanitized);
+  const modelYear = extractModelYear(spacedSanitized);
+  const price = extractPriceCop(spacedSanitized);
+  const mileageKm = extractMileageKm(spacedSanitized);
   const city = extractCity(spacedNormalized);
   const { brand, line } = extractBrandAndLine(spacedNormalized);
 

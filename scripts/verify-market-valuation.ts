@@ -89,8 +89,18 @@ assert.equal(parsedTuCarro.portalDetected, 'TuCarro');
 assert.equal(parsedTuCarro.brand, 'Mazda');
 assert.ok(parsedTuCarro.line?.includes('Mazda 3'));
 assert.equal(parsedTuCarro.modelYear, 2022);
+assert.equal(parsedTuCarro.mileageKm, 45000);
 assert.equal(parsedTuCarro.price, 90000000);
 assert.equal(parsedTuCarro.city, 'Bogotá');
+
+const parsedHyphenatedMillones = parseListingInput('https://carro.mercadolibre.com.co/MCO-123-toyota-corolla-2022-45000-km-90-millones-bogota');
+assert.equal(parsedHyphenatedMillones.portalDetected, 'MercadoLibre');
+assert.equal(parsedHyphenatedMillones.brand, 'Toyota');
+assert.ok(parsedHyphenatedMillones.line?.toLowerCase().includes('corolla'));
+assert.equal(parsedHyphenatedMillones.modelYear, 2022);
+assert.equal(parsedHyphenatedMillones.mileageKm, 45000);
+assert.equal(parsedHyphenatedMillones.price, 90000000);
+assert.equal(parsedHyphenatedMillones.city, 'Bogotá');
 
 const parsedMillionsKm = parseListingInput('Renault Duster 2021 45k km en Cali 75 millones');
 assert.equal(parsedMillionsKm.brand, 'Renault');
