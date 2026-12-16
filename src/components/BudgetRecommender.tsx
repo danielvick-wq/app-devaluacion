@@ -182,6 +182,7 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
     setSelectedTransmission('all');
     setMode('both');
     setTolerancePct(0.15);
+    setCustomDownPaymentCop(null);
     if (budgetInCOP <= 0) {
       setBudgetInCOP(120000000);
     }
@@ -215,9 +216,10 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
         Math.max(0, customDownPaymentCop ?? Math.round(primary.referenceMarketPrice * 0.2))
       )
     : 0;
-  const viabilityProjectionIndex = primary
-    ? Math.min(Math.max(1, primary.vehicleParams.currentAgeYears ?? 1), 10) - 1
-    : 0;
+  const viabilityProjectionIndex =
+    primary && primary.listingMode === 'used'
+      ? Math.min(Math.max(1, primary.vehicleParams.currentAgeYears ?? 1), 10) - 1
+      : 0;
   const viabilityProjection =
     primary?.analysis.projections[viabilityProjectionIndex] ??
     primary?.analysis.projections[0];
@@ -323,7 +325,10 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setMode(opt.id)}
+                  onClick={() => {
+                    setMode(opt.id);
+                    setCustomDownPaymentCop(null);
+                  }}
                   className={`py-1.5 px-1.5 rounded-lg text-center transition-colors duration-150 ${
                     mode === opt.id
                       ? 'bg-emerald-600 text-white font-bold shadow-sm'
@@ -379,7 +384,10 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => setPriority(p.id)}
+                  onClick={() => {
+                    setPriority(p.id);
+                    setCustomDownPaymentCop(null);
+                  }}
                   className={`py-1 px-2 rounded-lg text-center transition-colors duration-150 ${
                     priority === p.id
                       ? 'bg-emerald-600 text-white font-bold'
@@ -451,7 +459,10 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
               <select
                 id={categorySelectId}
                 value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
+                onChange={(e) => {
+                  setSelectedCategory(e.target.value);
+                  setCustomDownPaymentCop(null);
+                }}
                 className="w-full bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500 font-mono tabular-nums"
               >
                 {CATEGORIES.map((c) => {
@@ -477,7 +488,10 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
               <select
                 id={fuelSelectId}
                 value={selectedFuel}
-                onChange={(e) => setSelectedFuel(e.target.value)}
+                onChange={(e) => {
+                  setSelectedFuel(e.target.value);
+                  setCustomDownPaymentCop(null);
+                }}
                 className="w-full bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500 font-mono tabular-nums"
               >
                 {FUELS.map((f) => {
@@ -503,7 +517,10 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
               <select
                 id={useCaseSelectId}
                 value={selectedUseCase}
-                onChange={(e) => setSelectedUseCase(e.target.value as UseCaseType | 'all')}
+                onChange={(e) => {
+                  setSelectedUseCase(e.target.value as UseCaseType | 'all');
+                  setCustomDownPaymentCop(null);
+                }}
                 className="w-full bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500 font-mono tabular-nums"
               >
                 {USE_CASES.map((u) => {
@@ -529,9 +546,10 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
               <select
                 id={passengersSelectId}
                 value={minPassengers !== undefined ? String(minPassengers) : 'all'}
-                onChange={(e) =>
-                  setMinPassengers(e.target.value === 'all' ? undefined : Number(e.target.value))
-                }
+                onChange={(e) => {
+                  setMinPassengers(e.target.value === 'all' ? undefined : Number(e.target.value));
+                  setCustomDownPaymentCop(null);
+                }}
                 className="w-full bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500 font-mono tabular-nums"
               >
                 {PASSENGER_OPTIONS.map((p) => {
@@ -558,9 +576,10 @@ export const BudgetRecommender: React.FC<BudgetRecommenderProps> = ({
               <select
                 id={transmissionSelectId}
                 value={selectedTransmission}
-                onChange={(e) =>
-                  setSelectedTransmission(e.target.value as TransmissionType | 'all')
-                }
+                onChange={(e) => {
+                  setSelectedTransmission(e.target.value as TransmissionType | 'all');
+                  setCustomDownPaymentCop(null);
+                }}
                 className="w-full bg-slate-950 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500 font-mono tabular-nums"
               >
                 {TRANSMISSIONS.map((t) => {

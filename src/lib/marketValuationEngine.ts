@@ -53,12 +53,12 @@ const GENERIC_LINE_TOKENS = new Set([
   '100', '16v', '4x4', 'awd', 'cvt', 'hev', 'phev', 'mhev', 'ev', 'bev', 'tsi', 'tfsi',
   'turbo', 'automatico', 'automatica', 'mecanico', 'hibrido', 'hibrida', 'electrico',
   'diesel', 'gasolina', 'sedan', 'hatchback', 'utilitario', 'cargo', 'urbano',
-  'pasajeros', 'doble', 'cabina', 'todo', 'terreno', 'grand', 'touring', 'premier',
+  'pasajeros', 'doble', 'cabina', 'todo', 'terreno', 'touring', 'premier',
   'exclusive', 'zenith', 'intense', 'comfortline', 'highline', 'progressive',
   'limited', 'titanium', 'active', 'live', 'sport', 'line', 'pro', 'plus', 'max',
   'single', 'motor', 'extended', 'range', 'edition', 'xline', 'sline', 'amg',
   'xei', 'seg', 'gl', 'glx', 'xls', 'rs', 'tx', 'l', 'srx', 'mild', 'hybrid',
-  '7'
+  'allgrip', '7'
 ]);
 
 function normalizeText(value: string): string {
@@ -97,7 +97,8 @@ const MODEL_SINGLE_TOKENS = new Set(['2', '3', '4', '5', 'c']);
 
 function extractCoreModelTokens(line: string, brand?: string): string[] {
   const normBrand = brand ? normalizeText(brand) : '';
-  return tokenizeNormalized(line).filter(
+  const withoutCompoundTrims = normalizeText(line).replace(/\bgrand\s+touring\b/g, ' ');
+  return tokenizeNormalized(withoutCompoundTrims).filter(
     (token) =>
       (token.length >= 2 || MODEL_SINGLE_TOKENS.has(token)) &&
       token !== normBrand &&
@@ -163,7 +164,10 @@ function scoreCatalogMatch(
   score -= unmatchedCore * 6;
 
   // Penaliza tokens de la consulta ausentes en la línea (ej. 'Cross' cuando consultan 'Corolla Cross')
-  const unmatchedQuery = queryTokens.filter(
+  const queryDistinctiveTokens = tokenizeNormalized(
+    normQueryLine.replace(/\bgrand\s+touring\b/g, ' ')
+  );
+  const unmatchedQuery = queryDistinctiveTokens.filter(
     (t) =>
       (t.length >= 2 || MODEL_SINGLE_TOKENS.has(t)) &&
       !GENERIC_LINE_TOKENS.has(t) &&

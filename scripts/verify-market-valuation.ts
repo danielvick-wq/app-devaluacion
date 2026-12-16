@@ -124,4 +124,58 @@ const holgado = calculateFinancialViability({
 });
 assert.equal(holgado.viabilityStatus, 'holgado');
 
+// 9. Regression: Suzuki Vitara vs Grand Vitara & Mazda CX-30 Grand Touring disambiguation
+const suzukiVitaraAppraisal = appraiseUsedListing({
+  brand: 'Suzuki',
+  line: 'Vitara',
+  modelYear: 2022,
+  askingPrice: 72000000,
+  mileageKm: 40000
+});
+assert.equal(suzukiVitaraAppraisal.matchedVehicleCode, 'FAS-SUZ-VIT-ALL');
+
+const suzukiGrandVitaraAppraisal = appraiseUsedListing({
+  brand: 'Suzuki',
+  line: 'Grand Vitara',
+  modelYear: 2024,
+  askingPrice: 112000000,
+  mileageKm: 15000
+});
+assert.equal(suzukiGrandVitaraAppraisal.matchedVehicleCode, 'FAS-SUZ-GV-HEV');
+
+const parsedSuzukiVitara = parseListingInput('Vendo Suzuki Vitara 2022 40.000 km Bogotá $72.000.000');
+assert.equal(parsedSuzukiVitara.brand, 'Suzuki');
+assert.ok(parsedSuzukiVitara.line?.startsWith('Vitara'));
+
+const parsedSuzukiGrandVitara = parseListingInput('Suzuki Grand Vitara 2024 15.000 km Medellín $112.000.000');
+assert.equal(parsedSuzukiGrandVitara.brand, 'Suzuki');
+assert.ok(parsedSuzukiGrandVitara.line?.startsWith('Grand Vitara'));
+
+const mazdaCx30Plain = appraiseUsedListing({
+  brand: 'Mazda',
+  line: 'CX-30',
+  modelYear: 2023,
+  askingPrice: 98000000,
+  mileageKm: 28000
+});
+assert.equal(mazdaCx30Plain.matchedVehicleCode, 'FAS-MAZ-CX30');
+
+const mazdaCx30GrandTouring = appraiseUsedListing({
+  brand: 'Mazda',
+  line: 'CX-30 Grand Touring',
+  modelYear: 2023,
+  askingPrice: 98000000,
+  mileageKm: 28000
+});
+assert.equal(mazdaCx30GrandTouring.matchedVehicleCode, 'FAS-MAZ-CX30');
+
+const hyundaiGrandI10 = appraiseUsedListing({
+  brand: 'Hyundai',
+  line: 'Grand i10',
+  modelYear: 2023,
+  askingPrice: 52000000,
+  mileageKm: 25000
+});
+assert.equal(hyundaiGrandI10.matchedVehicleCode, 'FAS-HYU-I10-SED');
+
 console.log('✅ Verificación de motor de tasación, parser, radar y viabilidad aprobada.');

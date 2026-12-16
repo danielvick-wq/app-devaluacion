@@ -288,7 +288,9 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                   id={vehicleBrandInputId}
                   type="text"
                   value={vehicle.brand}
-                  onChange={(e) => onUpdateVehicle({ ...vehicle, brand: e.target.value })}
+                  onChange={(e) =>
+                    onUpdateVehicle({ ...vehicle, brand: e.target.value, fasecoldaCode: undefined })
+                  }
                   className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
@@ -299,7 +301,9 @@ export const SingleVehicleCalculator: React.FC<SingleVehicleCalculatorProps> = (
                   id={vehicleLineInputId}
                   type="text"
                   value={vehicle.line}
-                  onChange={(e) => onUpdateVehicle({ ...vehicle, line: e.target.value })}
+                  onChange={(e) =>
+                    onUpdateVehicle({ ...vehicle, line: e.target.value, fasecoldaCode: undefined })
+                  }
                   className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
